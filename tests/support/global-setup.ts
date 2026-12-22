@@ -108,6 +108,8 @@ const globalSetup = async (): Promise<void> => {
       DATA_DIR: dataDir,
       FONTS_DIR: fontsDir,
       PUBLIC_URL: '/',
+      TILESET_ALIASES: `planet:${tilesetId},earth:${tilesetId}`,
+      STYLE_ALIASES: 'plain:style-basic',
       OBSERVER_ACTIVE: 'false',
       LOG_LEVEL: 'info',
       NODE_ENV: 'test'

@@ -6,7 +6,7 @@ import config from '#config'
 import log from '#log'
 import { listArtefacts, type Artefact } from './registry-client.ts'
 import { normalizeStyle } from './style-normalize.ts'
-import { filterArtefacts } from './config-parse.ts'
+import { addServingKeys, filterArtefacts } from './config-parse.ts'
 
 export interface TileserverConfig {
   options: {
@@ -24,6 +24,9 @@ export interface TileserverConfig {
   styles: Record<string, { style: string }>
   data: Record<string, { mbtiles: string }>
 }
+
+const formatAliases = (aliases: Record<string, string[]>): string =>
+  Object.entries(aliases).flatMap(([source, names]) => names.map(alias => `${alias}:${source}`)).join(', ')
 
 const stripTilesetPrefix = (id: string): string => id.replace(/^tileset-/, '')
 const stripStylePrefix = (name: string): string => name.replace(/^maplibre-style-/, '')
@@ -56,7 +59,7 @@ export const buildTileserverConfig = async (): Promise<TileserverConfig> => {
 
   if (config.tilesetInclude.length) log.info(`TILESET_INCLUDE: ${config.tilesetInclude.join(', ')}`)
   if (config.tilesetExclude.length) log.info(`TILESET_EXCLUDE: ${config.tilesetExclude.join(', ')}`)
-  if (Object.keys(config.tilesetAliases).length) log.info(`TILESET_ALIASES: ${Object.entries(config.tilesetAliases).map(([s, a]) => `${a}:${s}`).join(', ')}`)
+  if (Object.keys(config.tilesetAliases).length) log.info(`TILESET_ALIASES: ${formatAliases(config.tilesetAliases)}`)
 
   const filteredTilesets = filterArtefacts(tilesets, config.tilesetInclude, config.tilesetExclude)
   if (filteredTilesets.length !== tilesets.length) {
@@ -75,14 +78,14 @@ export const buildTileserverConfig = async (): Promise<TileserverConfig> => {
       fileName: `${t._id}.mbtiles`
     })
     if (downloaded) log.info(`tileset ${t._id} downloaded`)
-    const dataKey = config.tilesetAliases[t._id] ?? stripTilesetPrefix(t._id)
-    data[dataKey] = { mbtiles: `${t._id}.mbtiles` }
+    const dataKey = stripTilesetPrefix(t._id)
+    addServingKeys(data, dataKey, config.tilesetAliases[t._id], { mbtiles: `${t._id}.mbtiles` })
     tilesetKeys.set(t._id, dataKey)
   }
 
   if (config.styleInclude.length) log.info(`STYLE_INCLUDE: ${config.styleInclude.join(', ')}`)
   if (config.styleExclude.length) log.info(`STYLE_EXCLUDE: ${config.styleExclude.join(', ')}`)
-  if (Object.keys(config.styleAliases).length) log.info(`STYLE_ALIASES: ${Object.entries(config.styleAliases).map(([s, a]) => `${a}:${s}`).join(', ')}`)
+  if (Object.keys(config.styleAliases).length) log.info(`STYLE_ALIASES: ${formatAliases(config.styleAliases)}`)
 
   const filteredStyles = filterArtefacts(styles, config.styleInclude, config.styleExclude)
   if (filteredStyles.length !== styles.length) {
@@ -106,10 +109,9 @@ export const buildTileserverConfig = async (): Promise<TileserverConfig> => {
       await mkdir(styleDir, { recursive: true })
       await extractTarball(createReadStream(tarballPath), styleDir)
     }
-    const styleName = config.styleAliases[s._id] ?? stylePackageName(s)
     await normalizeStyle({ styleDir, tilesetKeys })
     const rel = relative(dirs.styles, join(styleDir, 'style.json'))
-    stylesCfg[styleName] = { style: rel }
+    addServingKeys(stylesCfg, stylePackageName(s), config.styleAliases[s._id], { style: rel })
   }
 
   const tileserverCfg: TileserverConfig = {

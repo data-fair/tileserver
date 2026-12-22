@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { parseList, parseAliases, filterArtefacts } from '../src/config-parse.ts'
+import { parseList, parseAliases, addServingKeys, filterArtefacts } from '../src/config-parse.ts'
 
 const artefact = (id: string) => ({ _id: id, name: id, category: 'tileset', format: 'file' })
 
@@ -27,32 +27,58 @@ test.describe('parseAliases', () => {
   })
 
   test('parses alias:source pairs', () => {
-    expect(parseAliases('france:world')).toEqual({ world: 'france' })
+    expect(parseAliases('france:world')).toEqual({ world: ['france'] })
   })
 
   test('parses multiple pairs', () => {
     expect(parseAliases('france:world,contours:contours-2026')).toEqual({
-      world: 'france',
-      'contours-2026': 'contours'
+      world: ['france'],
+      'contours-2026': ['contours']
     })
   })
 
   test('trims whitespace around keys and values', () => {
     expect(parseAliases(' france : world , bar : foo ')).toEqual({
-      world: 'france',
-      foo: 'bar'
+      world: ['france'],
+      foo: ['bar']
     })
   })
 
   test('skips malformed entries without colon', () => {
     expect(parseAliases('pair:good,nocolon,fine:also')).toEqual({
-      good: 'pair',
-      also: 'fine'
+      good: ['pair'],
+      also: ['fine']
     })
   })
 
   test('skips entries with empty alias or source', () => {
-    expect(parseAliases(':source,alias:,ok:ok')).toEqual({ ok: 'ok' })
+    expect(parseAliases(':source,alias:,ok:ok')).toEqual({ ok: ['ok'] })
+  })
+})
+
+test.describe('parseAliases with several aliases', () => {
+  test('keeps every alias of the same source', () => {
+    expect(parseAliases('world:france,europe:france')).toEqual({ france: ['world', 'europe'] })
+  })
+})
+
+test.describe('addServingKeys', () => {
+  test('serves an entry under its own key and every alias', () => {
+    const served: Record<string, string> = {}
+    addServingKeys(served, 'france', ['world', 'europe'], 'france.mbtiles')
+    expect(served).toEqual({ france: 'france.mbtiles', world: 'france.mbtiles', europe: 'france.mbtiles' })
+  })
+
+  test('an alias wins over another entry with the same own key, in any order', () => {
+    const aliasLast: Record<string, string> = {}
+    addServingKeys(aliasLast, 'world', [], 'world.mbtiles')
+    addServingKeys(aliasLast, 'france', ['world'], 'france.mbtiles')
+    expect(aliasLast.world).toBe('france.mbtiles')
+
+    const aliasFirst: Record<string, string> = {}
+    addServingKeys(aliasFirst, 'france', ['world'], 'france.mbtiles')
+    addServingKeys(aliasFirst, 'world', [], 'world.mbtiles')
+    expect(aliasFirst.world).toBe('france.mbtiles')
   })
 })
 
