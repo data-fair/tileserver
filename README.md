@@ -16,28 +16,28 @@ Vector tile server for the data-fair stack. Wraps [tileserver-gl-light](https://
 | `OBSERVER_PORT` | no | `9090` | Prometheus metrics port |
 | `TILESET_INCLUDE` | no | | Comma-separated list of tileset IDs to include (if set, all others are excluded) |
 | `TILESET_EXCLUDE` | no | | Comma-separated list of tileset IDs to exclude |
-| `TILESET_ALIASES` | no | | Comma-separated `source:key` pairs to remap tileset serving keys |
+| `TILESET_ALIASES` | no | | Comma-separated `alias:source` pairs, additional serving keys for tilesets |
 | `STYLE_INCLUDE` | no | | Comma-separated list of style IDs to include (if set, all others are excluded) |
 | `STYLE_EXCLUDE` | no | | Comma-separated list of style IDs to exclude |
-| `STYLE_ALIASES` | no | | Comma-separated `source:key` pairs to remap style serving names |
+| `STYLE_ALIASES` | no | | Comma-separated `alias:source` pairs, additional serving names for styles |
 
 ### Filtering and aliasing
 
 **Include/Exclude** control which artefacts are downloaded from the registry. If `*_INCLUDE` is set, only listed IDs are kept. `*_EXCLUDE` removes listed IDs. When both are set, include is applied first, then exclude.
 
-**Aliases** remap the serving key of an artefact without changing the downloaded file. The format is `source:key` where `source` is the artefact ID in the registry and `key` is the desired serving key.
+**Aliases** serve an artefact under additional keys, without downloading it again. The format is `alias:source` where `source` is the artefact ID in the registry and `alias` is the additional serving key. The artefact stays available under its own key, and can have several aliases. An alias wins over another artefact whose own key is the same.
 
-Example: serve `france.mbtiles` under the `world` key instead of downloading `world.mbtiles`:
+Example: also serve `france.mbtiles` under the `world` key instead of downloading `world.mbtiles`:
 
 ```bash
 TILESET_EXCLUDE=world
-TILESET_ALIASES=france:world
+TILESET_ALIASES=world:france
 ```
 
 Example: use a timestamped tileset as a generic data layer:
 
 ```bash
-TILESET_ALIASES=contours-2026:contours
+TILESET_ALIASES=contours:contours-2026
 ```
 
 ## Development
